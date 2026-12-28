@@ -1,62 +1,97 @@
 Hexmode - Hex editing in Vim
 ============================
 
-Ever need a hex editor?  Tired of installing `ncurses-hexedit`, `hexedit`, or
-maybe even using an `od` script to format some binary file as hex just so you
-can see if there are null characters at the end of the file?  Fret no longer!
+Edit binary files as hex in Vim or Neovim. The buffer shows the output of `xxd`.
+When you save, the plugin converts it back so the file gets the real bytes.
 
-Thankfully, there is a wonderful [wiki page][wiki] that illustrated not only how
-to use `xxd` to filter files to/from hex, but it also provided a great function,
-called ToggleHex.  On top of that, there are buffer reading and writing hooks so
-using vim to edit a binary file will automatically edit it as hex.
-
-Also, on that wiki page, it mentions how to avoid getting the "Press ENTER or
-type command to continue" message that would normally show up.  By adding
-`silent` in a couple places, the ToggleHex function now operates quietly.
-Fantastic!
-
-So now I put out this repository so others can easily grab the plugin as just
-a single file instead of copying and pasting the bits from the webpage and also
-figuring out where to put this magical `silent` command.
+You need Vim 7.4 or newer, or Neovim 0.5 or newer. You also need `xxd`, which
+normally comes with Vim. Some Linux distributions have a separate `xxd` package.
 
 
 Installation
 ------------
 
-First, install the [Pathogen][pathogen] plugin if you don't already have it.
-Adding other plugins by using Pathogen makes things much easier.  Careful: the
-second command is quite long.
+Use your plugin manager, e.g. with [vim-plug][vim-plug]:
 
-1. `mkdir -p ~/.vim/autoload ~/.vim/bundle`
-2. `curl -so ~/.vim/autoload/pathogen.vim https://raw.github.com/tpope/vim-pathogen/master/autoload/pathogen.vim`
-3. `echo 'call pathogen#infect()' >> ~/.vimrc`
+    Plug 'fidian/hexmode'
 
-Now we can clone this repository into your `~/.vim/bundle` directory.
+Or use Vim's built-in packages:
 
-1. `cd ~/.vim/bundle`
-2. `git clone https://github.com/fidian/hexmode.git`
+    git clone https://github.com/fidian/hexmode.git ~/.vim/pack/plugins/start/hexmode
+
+For Neovim, clone to `~/.local/share/nvim/site/pack/plugins/start/hexmode`.
 
 
 Usage
 -----
 
-Simply editing a file in binary mode, e.g.,
+Open a file in binary mode and it is shown as hex:
 
     vim -b some_file.jpg
 
-will open it in hex mode.
+Use `:Hexmode` to switch between hex and normal editing at any time. There is no
+default mapping. To add one:
 
-Also, you can use `:Hexmode` to switch between hex editing and normal editing.
+    nnoremap <leader>h :Hexmode<CR>
 
-Use the `g:hexmode_patterns` flag to automatically open specific file patterns
-in hex mode. E.g.,
+Compare two files as hex with `vim -d -b file1 file2`. If they are open already,
+use `:windo Hexmode`, because `:Hexmode` only changes the current window.
+
+The byte under the cursor is highlighted in the other column. This also works
+for the visual selection.
+
+Things to know when editing:
+
+* Change the hex digits. Changes in the text column on the right are ignored.
+* Change bytes in place. Every line starts with its position in the file. You can
+  add and delete bytes at the end of the file. To do that in other places, leave
+  hex mode first.
+* If a line has wrong digits or a wrong position, the file is not written and you
+  see an error message. `:w!` writes it anyway. Then `xxd` skips what it doesn't
+  understand and fills gaps with zeros. `:Hexmode!` does the same when leaving
+  hex mode.
+* `:w` always writes the real bytes, but a range such as `:1,5w file` and a pipe
+  such as `:w !command` use the hex dump as text. That includes
+  `:w !sudo tee %`, which damages the file. `:noautocmd w` does too.
+* After a crash, recover with `vim -b -r file`. Without `-b` you get the hex dump
+  as text.
+* Compressed files that Vim's gzip plugin handles are not shown as hex.
+* Files inside of archives and remote files can be viewed as hex, but not changed.
+* Encrypted files (`:X`) can't be shown as hex.
+* 'undofile' is turned off for buffers that were in hex mode, and saving removes
+  folds that you made by hand.
+
+
+Options
+-------
+
+Set these in your vimrc.
+
+Open files that match these patterns in hex mode:
 
     let g:hexmode_patterns = '*.bin,*.exe,*.dat,*.o'
 
-
-Use the `g:hexmode_xxd_options` flag to pass options to xxd. E.g.,
+Pass options to `xxd`. This becomes part of a shell command.
 
     let g:hexmode_xxd_options = '-g 1'
+
+Files opened with options that `xxd` can't reverse, such as `-e` or `-l`, can be
+viewed but not saved.
+
+Turn off the highlight for the byte under the cursor:
+
+    let g:hexmode_highlight = 0
+
+Or change its color:
+
+    highlight link HexmodeByte Search
+
+
+Development
+-----------
+
+Run the tests with `test/test`, or `VIM_BIN=nvim test/test` for Neovim. They need
+Bash and Python 3.
 
 
 Credits and License
@@ -85,9 +120,9 @@ Also, I'd be happy to accept pull requests if there are some improvements that
 you would be willing to submit to the project.
 
 
-[cc-by-sa]: http://creativecommons.org/licenses/by-sa/3.0/
-[hexman]: http://www.vim.org/scripts/script.php?script_id=666
-[pathogen]: https://github.com/tpope/vim-pathogen/
-[vimwiki]: http://vim.wikia.com/
-[wiki]: http://vim.wikia.com/wiki/Improved_hex_editing
-[wikia]: http://www.wikia.com/
+[cc-by-sa]: https://creativecommons.org/licenses/by-sa/3.0/
+[hexman]: https://www.vim.org/scripts/script.php?script_id=666
+[vim-plug]: https://github.com/junegunn/vim-plug
+[vimwiki]: https://vim.fandom.com/
+[wiki]: https://vim.fandom.com/wiki/Improved_hex_editing
+[wikia]: https://www.fandom.com/
